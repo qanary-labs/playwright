@@ -64,6 +64,8 @@ type Candidate = {
   // What the element is, and its collection when it is repeated, captured with the selectors for the same reason.
   fingerprint?: actions.Fingerprint;
   collection?: actions.Collection;
+  // The popup it sits in, read before the pointer opened anything.
+  container?: actions.PopupContainer;
   // Roots of content that became visible while the pointer was over `element`.
   // The mount parent is remembered so a root replaced wholesale (AJAX menus
   // swapping their loader for the rendered template) can fall back to its
@@ -296,6 +298,7 @@ export class HoverInferenceEngine {
       point: candidate.point,
       fingerprint: candidate.fingerprint,
       collection: candidate.collection,
+      container: candidate.container,
     };
   }
 

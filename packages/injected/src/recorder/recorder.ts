@@ -19,6 +19,7 @@
 import clipPaths from './clipPaths';
 import { HoverInferenceEngine } from './hoverInference';
 import { elementPoint } from './elementPoint';
+import { popupAround } from './popupContainer';
 
 import type { Point } from '@isomorphic/types';
 import type { AriaSnapshot } from '../ariaSnapshot';
@@ -932,7 +933,6 @@ class JsonRecordActionTool implements RecorderTool {
         submitter: submitter,
         formId: formId,
         isInForm: isInForm,
-        cookieBanner: detectCookieBanner(this._recorder.injectedScript, element),
         ...this._recorder.elementFacts(retargeted),
       }, element);
       return;
@@ -954,7 +954,6 @@ class JsonRecordActionTool implements RecorderTool {
       submitter: submitter,
       formId: formId,
       isInForm: isInForm,
-      cookieBanner: detectCookieBanner(this._recorder.injectedScript, element),
     }, element);
     this._expectLabelForwardedClick(event);
   }
@@ -1004,7 +1003,6 @@ class JsonRecordActionTool implements RecorderTool {
       submitter: submitter,
       formId: formId,
       isInForm: isInForm,
-      cookieBanner: detectCookieBanner(this._recorder.injectedScript, element),
     }, element);
   }
 
@@ -1026,7 +1024,6 @@ class JsonRecordActionTool implements RecorderTool {
         submitter: submitter,
         formId: formId,
         isInForm: isInForm,
-        cookieBanner: detectCookieBanner(this._recorder.injectedScript, element),
         ...facts,
       }, element);
       return;
@@ -1050,7 +1047,6 @@ class JsonRecordActionTool implements RecorderTool {
         submitter: submitter,
         formId: formId,
         isInForm: isInForm,
-        cookieBanner: detectCookieBanner(this._recorder.injectedScript, element),
         ...facts,
       }, element);
       return;
@@ -1070,7 +1066,6 @@ class JsonRecordActionTool implements RecorderTool {
         submitter: submitter,
         formId: formId,
         isInForm: isInForm,
-        cookieBanner: detectCookieBanner(this._recorder.injectedScript, element),
         ...facts,
       }, element);
       return;
@@ -1100,7 +1095,6 @@ class JsonRecordActionTool implements RecorderTool {
           submitter: submitter,
           formId: formId,
           isInForm: isInForm,
-          cookieBanner: detectCookieBanner(this._recorder.injectedScript, element),
           ...facts,
         }, element);
         return;
@@ -1119,7 +1113,6 @@ class JsonRecordActionTool implements RecorderTool {
       isInForm: isInForm,
       key: event.key,
       modifiers: modifiersForEvent(event),
-      cookieBanner: detectCookieBanner(this._recorder.injectedScript, element),
       ...facts,
     }, element);
   }
@@ -1822,14 +1815,20 @@ export class Recorder {
   // What the recorder says about the element an action names, beyond its selectors, read in
   // the same tick: where it is (point), what it is and whether it
   // is one of several copies (fingerprint), and, when it is, how to name
-  // the copies (collection). The last two need the scored
-  // selectors, so only a recorder collecting them reads them.
-  elementFacts(element: Element | undefined): Pick<actions.ActionWithSelector, 'point' | 'fingerprint' | 'collection'> {
+  // the copies (collection), and the popup it sits in (container). All but the point need the
+  // scored selectors, so only a recorder collecting them reads them.
+  elementFacts(element: Element | undefined): Pick<actions.ActionWithSelector, 'point' | 'fingerprint' | 'collection' | 'container'> {
     const point = elementPoint(element);
     if (!element || !this.collectSelectors())
       return { point };
     const described = this.injectedScript.describeElement(element, (target, root) => this.generateSelector(target, { root }).rankedSelectors);
-    return { point, ...described };
+    const popup = popupAround(element);
+    const container = popup && {
+      kind: popup.kind,
+      selectors: this.generateSelector(popup.element).rankedSelectors ?? [],
+      prompted: popup.prompted,
+    };
+    return { point, ...described, ...(container ? { container } : {}) };
   }
 
   private _switchCurrentTool() {
@@ -2383,26 +2382,6 @@ function asCheckbox(node: Node | null): HTMLInputElement | null {
     return null;
   const inputElement = node as HTMLInputElement;
   return ['checkbox', 'radio'].includes(inputElement.type) ? inputElement : null;
-}
-
-// Detect a cookie/consent banner ancestor tagged by an external in-page detector. The attribute
-// name is opt-in via `window.__pwCookieBannerAttribute`; when unset the feature is off. Walks
-// across open shadow roots so events captured inside a CMP's shadow DOM resolve to the host-tagged
-// root.
-function detectCookieBanner(injectedScript: InjectedScript, element: Element): string | undefined {
-  const attr = (injectedScript.window as any).__pwCookieBannerAttribute as string | undefined;
-  if (!attr)
-    return undefined;
-  const selector = `[${injectedScript.window.CSS.escape(attr)}]`;
-  let current: Element | null = element;
-  while (current) {
-    const banner = current.closest(selector);
-    if (banner)
-      return banner.getAttribute(attr) || undefined;
-    const root = current.getRootNode();
-    current = root instanceof injectedScript.window.ShadowRoot ? root.host : null;
-  }
-  return undefined;
 }
 
 function isRangeInput(node: Node | null): node is HTMLInputElement {

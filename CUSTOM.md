@@ -163,6 +163,16 @@
   element it already resolved. Guarded by the fingerprint, repeat and collection tests in
   `tests/library/inspector/recorder-api.spec.ts` and one in `hover-inference.spec.ts`.
 
+- **`container` on recorded actions** (`packages/injected/src/recorder/popupContainer.ts`, new file,
+  replacing `cookieBanner`) — the popup the recorded element sits in, read by `Recorder.elementFacts`
+  beside `point`, so on every capture site and on the inferred hover's candidate: the nearest cookie
+  banner root (the attribute `window.__pwCookieBannerAttribute` names), otherwise the nearest `dialog`
+  or `alertdialog`, otherwise the outermost fixed-position ancestor (`overlay`), open shadow roots crossed; its scored
+  selectors, and `prompted` when an ancestor is in the `WeakSet` the consumer's page script keeps in
+  `window.__pwPromptedElements`. Forwarded by `_simplifyRecordedAction`, documented on
+  `RecorderActionPayload`. See zazu's `docs/specs/interstitials.md`. Guarded by the container tests in
+  `tests/library/inspector/recorder-api.spec.ts`.
+
 - **A click on a `<label>` records once** (`packages/injected/src/recorder/recorder.ts`,
   `JsonRecordActionTool`). The browser follows a label click with a second click on the labelled
   control (the label's activation behavior): trusted, dispatched in the same task, and in

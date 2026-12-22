@@ -1779,3 +1779,72 @@ test('generateSelectors returns the fingerprint and the collection a recording c
   expect(plain.fingerprint).toBeUndefined();
   await recordedContext.close();
 });
+
+test('records the popup an element sits in', async ({ context }) => {
+  const { recordedContext, page, payload } = await recordPayloads(context);
+  const button = `<button id="b">Close</button>`;
+  const popup = async (html: string, target = page.locator('#b')) => {
+    await page.setContent(html);
+    await target.click();
+    await (recordedContext as any).waitForRecordedActions();
+    return (await payload('click')).container;
+  };
+  const strongest = (container: any) => page.locator(container.selectors[0].selector);
+
+  const dialog = await popup(`<div style="position:fixed;inset:0"><div role="dialog" aria-label="News">${button}</div></div>`);
+  expect(dialog).toEqual({ kind: 'dialog', selectors: expect.any(Array), prompted: false });
+  await expect(strongest(dialog)).toHaveAttribute('aria-label', 'News');
+
+  expect((await popup(`<div aria-modal="true">${button}</div>`)).kind).toBe('dialog');
+  expect((await popup(`<dialog open>${button}</dialog>`)).kind).toBe('dialog');
+  expect((await popup(`<div role="alertdialog">${button}</div>`)).kind).toBe('alertdialog');
+
+  // Without a dialog, the outermost fixed ancestor.
+  const overlay = await popup(`<div id="promo" style="position:fixed;inset:0"><div style="position:fixed;inset:20px">${button}</div></div>`);
+  expect(overlay.kind).toBe('overlay');
+  await expect(strongest(overlay)).toHaveAttribute('id', 'promo');
+
+  expect(await popup(`<main>${button}</main>`)).toBeUndefined();
+  await recordedContext.close();
+});
+
+test('records a cookie banner as the popup, by the page script\'s attribute', async ({ context }) => {
+  const { recordedContext, page, payload } = await recordPayloads(context);
+  await page.setContent(`<div data-banner="acme" id="cmp"><div role="alertdialog"><p>Cookies</p><button>Refuse</button></div></div>`);
+  await page.evaluate(() => (window as any).__pwCookieBannerAttribute = 'data-banner');
+  await page.getByRole('button').click();
+  const { container } = await payload('click');
+  expect(container.kind).toBe('cookie');
+  await expect(page.locator(container.selectors[0].selector)).toHaveAttribute('id', 'cmp');
+  await recordedContext.close();
+});
+
+test('records the popup as prompted when the page script says that it, or what holds it, opened after an action', async ({ context }) => {
+  const { recordedContext, page, payload } = await recordPayloads(context);
+  await page.setContent(`<div id="layer"><div role="dialog" id="d"><button>Yes</button><input></div></div>`);
+  await page.evaluate(() => (window as any).__pwPromptedElements = new WeakSet([document.getElementById('layer')]));
+  await page.getByRole('button').click();
+  expect((await payload('click')).container.prompted).toBe(true);
+  await page.evaluate(() => (window as any).__pwPromptedElements = new WeakSet());
+  await page.getByRole('textbox').fill('a');
+  expect((await payload('fill')).container).toEqual(expect.objectContaining({ kind: 'dialog', prompted: false }));
+  await recordedContext.close();
+});
+
+test('records a popup across a shadow root, and inside an iframe', async ({ context }) => {
+  const { recordedContext, page, payload } = await recordPayloads(context);
+  await page.setContent(`<div role="dialog" aria-label="Host"><div id="host"></div></div><script>
+    document.getElementById('host').attachShadow({ mode: 'open' }).innerHTML = '<button>In shadow</button>';
+  </script>`);
+  await page.getByRole('button').click();
+  const shadow = (await payload('click')).container;
+  await expect(page.locator(shadow.selectors[0].selector)).toHaveAttribute('aria-label', 'Host');
+
+  await page.setContent(`<iframe id="shop" srcdoc="<div role='dialog' aria-label='Inner'><button>Go</button></div>"></iframe>`);
+  await page.frameLocator('#shop').getByRole('button').click();
+  await (recordedContext as any).waitForRecordedActions();
+  const framed = await payload('click');
+  expect(framed.frameSelectors.length).toBe(1);
+  await expect(page.frameLocator('#shop').locator(framed.container.selectors[0].selector)).toHaveAttribute('aria-label', 'Inner');
+  await recordedContext.close();
+});

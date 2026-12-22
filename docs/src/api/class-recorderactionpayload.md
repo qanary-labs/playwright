@@ -87,12 +87,6 @@ Alternative selectors for each iframe in the frame path, from the outermost to t
 
 Human-readable representation of the selected value(s). For `'select'` actions, contains the visible labels of the selected options, separated by `", "`.
 
-## property: RecorderActionPayload.cookieBanner
-* since: v1.58
-- type: <[string]>
-
-Identifier of the cookie/consent banner ancestor of the action target, when the target element (or any of its ancestors, including across open shadow roots) carries the data attribute named in `window.__pwCookieBannerAttribute`. The value is the attribute's value (typically a vendor name like `"onetrust"` or a generic tag set by the consumer). Empty string when no banner ancestor was found or the global is unset.
-
 ## property: RecorderActionPayload.count
 * since: v1.58
 - type: <[int]>
@@ -151,3 +145,14 @@ What the recorded element is, in human terms, read on the same element and in th
     - `score` <[float]>
 
 Present when [`property: RecorderActionPayload.fingerprint`] has a `repeat` and both lists validated: selectors naming the set of copies and the element inside a copy, so a consumer can act on "the first copy" whichever copy that is, where [`property: RecorderActionPayload.selectors`] name the copy the user acted on. In the element's frame: [`property: RecorderActionPayload.frameSelectors`] apply to both.
+
+## property: RecorderActionPayload.container
+* since: v1.60
+- type: ?<[Object]>
+  - `kind` <[PopupContainerKind]<"cookie"|"dialog"|"alertdialog"|"overlay">> `cookie`: a root carrying the attribute named in `window.__pwCookieBannerAttribute`. `dialog` and `alertdialog`: by ARIA role, `aria-modal` or a `<dialog>`. `overlay`: a `position: fixed` element without any of these.
+  - `selectors` <[Array]<[Object]>> Scored selectors of the popup itself, strongest first, same shape and score scale as [`property: RecorderActionPayload.selectors`].
+    - `selector` <[string]>
+    - `score` <[float]>
+  - `prompted` <[boolean]> Whether the popup, or anything between it and the page, is in the `WeakSet` the page's own script keeps in `window.__pwPromptedElements`: what opened in answer to the user's action. `false` when that global is unset.
+
+The popup the recorded element sits in: its nearest cookie banner root, otherwise its nearest dialog, otherwise its outermost fixed-position ancestor, open shadow roots crossed. In the element's frame: [`property: RecorderActionPayload.frameSelectors`] apply to it, and a popup of an outer frame that holds the iframe is not reported. Absent when the element sits in no popup.

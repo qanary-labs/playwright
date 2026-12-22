@@ -20763,12 +20763,35 @@ export interface RecorderActionPayload {
   };
 
   /**
-   * Identifier of the cookie/consent banner ancestor of the action target, when the target element (or any of its
-   * ancestors, including across open shadow roots) carries the data attribute named in
-   * `window.__pwCookieBannerAttribute`. The value is the attribute's value (typically a vendor name like `"onetrust"`
-   * or a generic tag set by the consumer). Empty string when no banner ancestor was found or the global is unset.
+   * The popup the recorded element sits in: its nearest cookie banner root, otherwise its nearest dialog, otherwise its
+   * outermost fixed-position ancestor, open shadow roots crossed. In the element's frame:
+   * [recorderActionPayload.frameSelectors](https://playwright.dev/docs/api/class-recorderactionpayload#recorder-action-payload-frame-selectors)
+   * apply to it, and a popup of an outer frame that holds the iframe is not reported. Absent when the element sits in
+   * no popup.
    */
-  cookieBanner: string;
+  container?: {
+    /**
+     * `cookie`: a root carrying the attribute named in `window.__pwCookieBannerAttribute`. `dialog` and `alertdialog`: by
+     * ARIA role, `aria-modal` or a `<dialog>`. `overlay`: a `position: fixed` element without any of these.
+     */
+    kind: "cookie"|"dialog"|"alertdialog"|"overlay";
+
+    /**
+     * Scored selectors of the popup itself, strongest first, same shape and score scale as
+     * [recorderActionPayload.selectors](https://playwright.dev/docs/api/class-recorderactionpayload#recorder-action-payload-selectors).
+     */
+    selectors: Array<{
+      selector: string;
+
+      score: number;
+    }>;
+
+    /**
+     * Whether the popup, or anything between it and the page, is in the `WeakSet` the page's own script keeps in
+     * `window.__pwPromptedElements`: what opened in answer to the user's action. `false` when that global is unset.
+     */
+    prompted: boolean;
+  };
 
   /**
    * How many times the action occurred in quick succession on the same element. For `'click'` actions this is the click
