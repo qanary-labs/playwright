@@ -123,7 +123,7 @@ DOM event in the page
   → injected recorder (packages/injected/src/recorder/recorder.ts)
       captures the event, retargets to the interactive element, generates
       selector(s) via packages/injected/src/selectorGenerator.ts, attaches
-      fork metadata (sensitive, cookieBanner, positionRatio, form info…)
+      fork metadata (sensitive, container, positionRatio, form info…)
   → server recorder (packages/playwright-core/src/server/recorder.ts
       + src/server/recorder/* for signals, merging, replay)
       emits ActionAdded; codegen renders it per language
@@ -138,9 +138,9 @@ So one recorder behavior change usually touches up to four layers: injected (`pa
 ### Fork-Specific Pieces
 
 - **Programmatic recorder ("api" mode)**: `_enableRecorder({ recorderMode: 'api', ... })` in the protocol (`packages/protocol/src/protocol.yml`); the client wires events instead of writing files. Entry points and payload assembly live in `packages/playwright-core/src/client/browserContext.ts`.
-- **JSONL codegen**: `packages/playwright-core/src/server/codegen/jsonl.ts`, registered in `codegen/languages.ts` under language id `jsonl`. One JSON object per action (selector, ranked `selectors[]`, form info, `cookieBanner`, `positionRatio`, frame selectors, locator).
+- **JSONL codegen**: `packages/playwright-core/src/server/codegen/jsonl.ts`, registered in `codegen/languages.ts` under language id `jsonl`. One JSON object per action (selector, ranked `selectors[]`, form info, `container`, `positionRatio`, frame selectors, locator).
 - **Multi-selectors**: `generateSelector()` in `packages/injected/src/selectorGenerator.ts` can collect a ranked list of alternative selectors (`collectSelectors` option), surfaced as `selectors[]` in payloads.
-- **Injected-side detectors** (all in `packages/injected/src/recorder/recorder.ts`): sensitive-input detection (input `type` and `autocomplete` values), cookie-banner detection (ancestor attribute named by `window.__pwCookieBannerAttribute`), click `positionRatio` (click position normalized to the element's box, for replay tolerance), label/overlay click attribution quirks.
+- **Injected-side detectors** (all in `packages/injected/src/recorder/recorder.ts`): sensitive-input detection (input `type` and `autocomplete` values), the popup an element sits in (`popupContainer.ts`: a cookie banner, by the attribute `window.__pwCookieBannerAttribute` names, a dialog or a fixed overlay), click `positionRatio` (click position normalized to the element's box, for replay tolerance), label/overlay click attribution quirks.
 
 ## Conventions
 

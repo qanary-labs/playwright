@@ -57,12 +57,53 @@ export type ActionWithSelector = ActionBase & {
   formId?: string,
   isInForm?: boolean,
   ref?: string,
-  cookieBanner?: string,
   // Document-space center of the recorded element in its own frame (viewport
   // position plus scroll offset), read post-retarget. Absent when the element's
   // box has no area. On the base type: every locator-bearing action gets one.
   // See zazu's docs/specs/self-healing.md.
   point?: Point,
+  // What the recorded element is, in human terms, and whether it is one of several
+  // copies. Read with `point`, on the same element.
+  fingerprint?: Fingerprint,
+  // On a repeated element: selectors for the set of copies and for the element inside
+  // one copy.
+  collection?: Collection,
+  // The popup the recorded element sits in. Absent when it sits in none.
+  container?: PopupContainer,
+};
+
+export type FingerprintContext = { role: string, name: string };
+
+export type Fingerprint = {
+  role: string,
+  name: string,
+  tag: string,
+  // The element's visible text, never a field's value. Capped at 100 characters.
+  text?: string,
+  // Fields: their label, else their placeholder.
+  label?: string,
+  // Up to 3: the nearest meaningful ancestors, innermost first, then the nearest heading.
+  context: FingerprintContext[],
+  // Present when the element is one of `count` structural copies, the `index`th from 0.
+  // `text`: what this copy shows that the copies beside it do not (a card's title).
+  repeat?: { index: number, count: number, distinct?: boolean, text?: string },
+};
+
+export type Collection = {
+  // Each matches every copy, and nothing outside their parent.
+  items: RankedSelector[],
+  // Each matches exactly one element in every copy, relative to the copy.
+  target: RankedSelector[],
+};
+
+export type PopupContainer = {
+  // cookie: a root tagged with the attribute `window.__pwCookieBannerAttribute` names.
+  // overlay: the outermost fixed-position ancestor, when no ancestor is a dialog.
+  kind: 'cookie' | 'dialog' | 'alertdialog' | 'overlay',
+  selectors: RankedSelector[],
+  // It opened in answer to the user's action, as the page's script says
+  // (`window.__pwPromptedElements`). False when nothing says so.
+  prompted: boolean,
 };
 
 export type ClickAction = ActionWithSelector & {

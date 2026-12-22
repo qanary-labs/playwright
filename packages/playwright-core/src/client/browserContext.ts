@@ -243,7 +243,6 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
       formId: action.formId || '',
       isInForm: !!action.isInForm,
       displayValue: selectAction?.displayValue || '',
-      cookieBanner: action.cookieBanner || '',
       count: (actionInContext.action as actions.ClickAction).clickCount ?? 1,
     };
     const positionRatio = (actionInContext.action as actions.ClickAction).positionRatio;
@@ -251,6 +250,12 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
       result.positionRatio = positionRatio;
     if (action.point)
       result.point = action.point;
+    if (action.fingerprint)
+      result.fingerprint = action.fingerprint;
+    if (action.collection)
+      result.collection = action.collection;
+    if (action.container)
+      result.container = action.container;
     if ((actionInContext.action as actions.HoverAction).inferred)
       result.inferred = true;
     if (actionInContext.frame.frameSelectors)
